@@ -161,6 +161,8 @@ Rust 移植特有的两点：
 
 ## 开源协议
 
-MIT License（同 cmail）。第三方组件：rustls、rcgen、x509-parser、rsa、
-encoding_rs、serde_json、chrono、ring、libc、base64、rand、time——均为
-宽松许可（MIT/Apache-2.0/BSD）。
+MIT License（见 `LICENSE`，同 cmail）。第三方组件全部经 crates.io
+引入（源码不内置）：rustls、ring、rcgen、x509-parser、asn1-rs、rsa、
+encoding_rs、serde_json、chrono、libc、base64、rand、time 等，连同
+传递依赖共 130 个 crate——均为宽松许可（MIT / Apache-2.0 / ISC / BSD /
+Zlib / CDLA-Permissive-2.0），逐项清单见 `THIRD-PARTY-NOTICES.md`。
