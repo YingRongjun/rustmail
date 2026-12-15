@@ -1,0 +1,92 @@
+:root { --ok:#1a7f37; --bad:#c0392b; --bg:#f6f8fa; --line:#d0d7de; }
+* { box-sizing: border-box; }
+body { margin:0; font-family: system-ui, "Microsoft YaHei", sans-serif; background:var(--bg); color:#1f2328; }
+nav { background:#24292f; color:#fff; padding:0 16px; display:flex; align-items:center; gap:4px; height:46px; }
+nav .brand { font-weight:600; margin-right:16px; }
+nav a { color:#c9d1d9; text-decoration:none; padding:6px 12px; border-radius:6px; }
+nav a:hover { background:#32383f; }
+nav a.on { background:#0969da; color:#fff; }
+nav .right { margin-left:auto; font-size:13px; }
+.wrap { max-width: 960px; margin: 20px auto; padding: 0 16px; }
+.card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:16px 20px; margin-bottom:16px; }
+h2 { margin:4px 0 12px; font-size:18px; }
+table { border-collapse: collapse; width:100%; }
+th, td { border-bottom:1px solid var(--line); padding:7px 10px; text-align:left; font-size:14px; }
+th { background:var(--bg); }
+label { display:block; font-size:13px; color:#57606a; margin:10px 0 3px; }
+input[type=text], input[type=password], input[type=number], select {
+    width:100%; max-width:420px; padding:6px 8px; border:1px solid var(--line);
+    border-radius:6px; font-size:14px; }
+textarea { width:100%; padding:6px 8px; border:1px solid var(--line);
+    border-radius:6px; font-size:12px; line-height:1.5; }
+button { background:#0969da; color:#fff; border:0; padding:7px 16px; border-radius:6px;
+    font-size:14px; cursor:pointer; margin-top:10px; }
+button.gray { background:#57606a; }
+button.red { background:var(--bad); }
+button.small { padding:3px 10px; margin:0; font-size:13px; }
+.flash { max-width:928px; margin:12px auto 0; padding:10px 16px; border-radius:8px; font-size:14px; }
+.flash.ok { background:#dafbe1; color:var(--ok); border:1px solid #aceebb; }
+.flash.bad { background:#ffebe9; color:var(--bad); border:1px solid #ffbeb2; }
+.badge { display:inline-block; padding:2px 10px; border-radius:12px; font-size:13px; }
+.badge.on { background:#dafbe1; color:var(--ok); }
+.badge.off { background:#ffebe9; color:var(--bad); }
+.grid { display:grid; grid-template-columns: 1fr 1fr; gap:16px; }
+.mono { font-family: ui-monospace, Consolas, monospace; font-size:12px; white-space:pre-wrap;
+    background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:10px; max-height:340px; overflow:auto; }
+.muted { color:#57606a; font-size:13px; }
+.row { display:flex; gap:8px; align-items:center; }
+.logoutbtn { background:none; color:#c9d1d9; border:1px solid #444c56;
+    padding:2px 10px; border-radius:6px; font-size:13px; margin:0; cursor:pointer; }
+.logoutbtn:hover { background:#32383f; }
+/* config page tabs */
+.tab-nav { display:flex; gap:6px; margin:0 0 14px; border-bottom:1px solid var(--line); }
+.tab-btn { background:none; color:#8b949e; border:1px solid var(--line); border-bottom:none;
+    padding:6px 14px; border-radius:6px 6px 0 0; font-size:13px; cursor:pointer; }
+.tab-btn:hover { color:#c9d1d9; }
+.tab-btn.active { background:#1c2128; color:#e6edf3; border-color:#444c56; }
+.tab-pane { display:none; }
+.tab-pane.active { display:block; }
+/* element-ui 风格 switch */
+.switch-row { display:flex; align-items:center; gap:10px; }
+.switch { position:relative; display:inline-block; width:44px; height:22px; }
+.switch input { display:none; }
+.switch .slider { position:absolute; inset:0; background:#6b7280;
+    border-radius:22px; transition:background .2s; cursor:pointer; }
+.switch .slider::before { content:""; position:absolute; width:16px; height:16px;
+    left:3px; top:3px; background:#fff; border-radius:50%; transition:left .2s; }
+.switch .slider { background:#f56c6c; }                /* 关: 红 */
+.switch input:checked + .slider { background:#67c23a; } /* 开: 绿 */
+.switch input:checked + .slider::before { left:25px; }
+.switch-label { font-size:13px; color:#111; }           /* 黑色字体 */
+/* button-style radio */
+.radio-btns { display:flex; gap:8px; }
+.radio-btn { display:inline-flex; align-items:center; gap:6px; cursor:pointer;
+    border:1px solid var(--line); border-radius:6px; padding:6px 14px;
+    font-size:13px; color:#8b949e; user-select:none; }
+.radio-btn input { accent-color:#58a6ff; margin:0; }
+.radio-btn:has(input:checked) { background:#1c2128; color:#e6edf3;
+    border-color:#58a6ff; }
+/* DNS guide dialog */
+.dns-overlay { position:fixed; inset:0; background:rgba(0,0,0,.55);
+    display:flex; align-items:center; justify-content:center; z-index:100; }
+.dns-dialog { background:var(--bg); border:1px solid var(--line); border-radius:8px;
+    padding:20px 22px; max-width:960px; width:94%; max-height:85vh; overflow:auto;
+    box-shadow:0 8px 30px rgba(0,0,0,.45); }
+.dns-dialog h3 { margin:0 0 10px; }
+.dns-table { width:100%; border-collapse:collapse; margin:10px 0; font-size:13px; }
+.dns-table th, .dns-table td { border:1px solid var(--line); padding:7px 9px;
+    text-align:left; word-break:break-all; }
+.dns-table th { background:#fff; color:#111; text-align:left; }
+.dns-table td:nth-child(1), .dns-table td:nth-child(2),
+.dns-table th:nth-child(1), .dns-table th:nth-child(2) { white-space:nowrap; }
+.dns-dkim { font-size:12px; }
+.copybtn { background:transparent; color:#57606a; border:0;
+    border-radius:6px; padding:3px 6px; font-size:12px; cursor:pointer;
+    white-space:nowrap; }
+.copybtn:hover { background:#eaeef2; }
+.copybtn .cp-ic, .helpbtn .help-ic { display:inline-flex; line-height:0; }
+.copybtn.cp-done { color:#1a7f37; }
+.helpbtn { display:inline-flex; align-items:center; gap:5px; margin:0;
+    background:transparent; color:#57606a; border:0; padding:3px 6px;
+    cursor:pointer; }
+.helpbtn:hover { background:#eaeef2; }

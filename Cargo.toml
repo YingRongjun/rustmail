@@ -1,0 +1,43 @@
+[package]
+name = "rustmail"
+version = "0.1.0"
+edition = "2021"
+description = "rustmail - an email server (SMTP/POP3/IMAP) in Rust, a port of cmail"
+license = "MIT"
+
+[dependencies]
+ring = "0.17"
+serde_json = { version = "1", features = ["preserve_order"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+libc = "0.2"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "logging", "tls12"] }
+rustls-pemfile = "2"
+webpki-roots = "0.26"
+rcgen = { version = "0.13", default-features = false, features = ["ring", "pem"] }
+x509-parser = "0.16"
+asn1-rs = "0.6"
+encoding_rs = "0.8"
+rsa = { version = "0.9", features = ["pem", "sha2"] }
+rand = "0.8"
+base64 = "0.22"
+time = "0.3"
+
+[[bin]]
+name = "rustmaild"
+path = "src/bin/rustmaild.rs"
+
+[[bin]]
+name = "rustmailctl"
+path = "src/bin/rustmailctl.rs"
+
+[[bin]]
+name = "rustmailweb"
+path = "src/bin/rustmailweb.rs"
+
+[[bin]]
+name = "spamtext_harness"
+path = "src/bin/spamtext_harness.rs"
+
+[profile.release]
+# the C build uses -O2; match it (faster builds while iterating)
+opt-level = 2
