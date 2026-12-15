@@ -1,0 +1,4 @@
+# everything stays LF end to end: the shell scripts are deployed to
+# Linux (rj103) through tar straight from this worktree, and the Rust
+# sources are diffed against the C original line by line
+* text=auto eol=lf
