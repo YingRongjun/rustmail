@@ -1,0 +1,17 @@
+[Unit]
+Description=rustmail web management UI (HTTPS)
+After=network.target rustmail.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/rustmail
+ExecStart=%h/rustmail/rustmailweb -root %h/rustmail -addr 0.0.0.0:8090
+Restart=on-failure
+RestartSec=2
+# C-7 resource guards
+TasksMax=32
+MemoryMax=256M
+LimitNOFILE=256
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,24 @@
+[Unit]
+Description=rustmail mail server (SMTP/POP3/IMAP over TLS)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/rustmail
+ExecStart=%h/rustmail/rustmaild -c %h/rustmail/config.json
+Restart=on-failure
+RestartSec=2
+# C-7 resource guards (as in the C original): a connection flood caps the
+# worst case at a slowed server, not a dead box. TasksMax covers
+# max_conns_total + outbound delivery workers; LimitNOFILE: 4 listeners +
+# per-connection client sockets.
+TasksMax=1024
+MemoryMax=1G
+LimitNOFILE=2048
+# Binding the standard TLS ports (465/995/993) as a non-root user works via
+# the file capability cap_net_bind_service=ep on the rustmaild binary.
+# systemd user units cannot grant capabilities themselves; re-apply the xattr
+# after every rebuild with: scripts/grant_bind.sh
+
+[Install]
+WantedBy=default.target
