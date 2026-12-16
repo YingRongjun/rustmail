@@ -730,6 +730,12 @@ def test_imap(body_token):
     bs = "\n".join(r[:-1])
     check("multipart BODYSTRUCTURE sees both parts",
           '"TEXT"' in bs.upper() and "OCTET-STREAM" in bs.upper(), bs[:200])
+    # the extension must carry all seven fields after the params (id desc
+    # enc md5 dsp lang loc) — a truncated tail (lang/loc missing) made
+    # Outlook mobile reject the structure and stall at "downloading mail"
+    check("multipart BODYSTRUCTURE extension complete (id desc enc md5 dsp lang loc)",
+          re.search(r'\("BOUNDARY" "rustmail-mp-boundary-42"\) (NIL ){6}NIL\)', bs) is not None,
+          bs[-160:])
     r = c.cmd("FETCH %s BODY.PEEK[1]" % mseq)
     body1 = "\n".join(r[:-1])
     check("multipart BODY[1] exact content", "plain part content" in body1, body1[:200])
@@ -738,6 +744,45 @@ def test_imap(body_token):
     check("multipart BODY[2] exact length",
           m and int(m.group(1)) == len(part2),
           "%s (expect %d)" % (m and m.group(1), len(part2)))
+
+    # T-1 regression: a degenerate multipart (declares a boundary, body
+    # never uses it → no parseable parts) must still produce a complete
+    # BODYSTRUCTURE with all seven extension fields (id desc enc md5 dsp
+    # lang loc) — a truncated tail (lang/loc missing, paren unclosed) made
+    # Outlook mobile reject the structure and stall at "downloading mail"
+    dg = ("Subject: degenerate-multipart-probe\r\n"
+          "Content-Type: multipart/mixed; boundary=\"never-appears\"\r\n"
+          "\r\n"
+          "plain body, no boundary lines at all\r\n")
+    c.n += 1
+    tag = "T%d" % c.n
+    c.sendline("%s APPEND INBOX {%d}" % (tag, len(dg)))
+    cont = c.readline()
+    check("degenerate multipart APPEND continuation", cont.startswith("+"), cont)
+    c.sendline(dg)
+    r = c.wait(tag)
+    check("degenerate multipart APPEND ok", " OK " in r[-1], r[-1])
+    r = c.cmd("SEARCH HEADER Subject degenerate-multipart-probe")
+    dparts = r[-2].split()
+    dseq = dparts[-1] if len(dparts) > 2 else None
+    check("degenerate multipart found by SEARCH", dseq is not None, str(r[-2:]))
+    r = c.cmd("FETCH %s (BODYSTRUCTURE)" % dseq)
+    dbs = "\n".join(r[:-1])
+    check("degenerate multipart BODYSTRUCTURE complete (7 ext fields, closed)",
+          re.search(r'"never-appears"\) NIL NIL NIL NIL NIL NIL NIL\)', dbs) is not None
+          and dbs.rstrip().endswith(")"),
+          dbs[-200:])
+    # Outlook-iOS syncs INBOX via a multi-key search: seq-set AND date
+    # criterion must combine (this used to return BAD and the client
+    # never discovered new mail)
+    r = c.cmd("UID SEARCH 1:* SINCE 01-Jan-2020")
+    multi = "\n".join(r[:-1])
+    r = c.cmd("UID SEARCH UID 1:*")
+    ref = "\n".join(r[:-1])
+    check("multi-key SEARCH (seq-set AND SINCE) == single-key",
+          " OK " in multi and
+          multi.split("* SEARCH")[-1].strip() == ref.split("* SEARCH")[-1].strip(),
+          "%s vs %s" % (multi[:120], ref[:120]))
 
     r = c.cmd("LOGOUT")
     c.close()

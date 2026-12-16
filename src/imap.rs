@@ -1861,12 +1861,26 @@ fn cmd_search(s: &Sess, conn: &mut ProtoConn, pc: &mut Pc, tag: &str, byuid: boo
             }
         }
     }
-    let mut k = match search_parse(pc, 0) {
-        Some(k) => k,
-        None => {
+    /* RFC 3501 6.4.4: multiple search keys are implicitly ANDed — e.g.
+     * Outlook's `UID SEARCH 1:* SINCE <date>` sends a seq-set and a date
+     * criterion in one key list. Collect all of them into one node, or
+     * such clients never discover new mail. */
+    let mut subs: Vec<SearchKey> = Vec::new();
+    loop {
+        match search_parse(pc, 0) {
+            Some(sub) => subs.push(sub),
+            None => break,
+        }
+    }
+    let mut k = match subs.len() {
+        0 => {
             let _ = conn.write_str(&format!("{} BAD Bad search key\r\n", tag));
             return;
         }
+        1 => subs.remove(0),
+        _ => SearchKey {
+            op: SearchOp::List(subs),
+        },
     };
     if !pc.end() {
         let _ = conn.write_str(&format!("{} BAD Bad search key\r\n", tag));
