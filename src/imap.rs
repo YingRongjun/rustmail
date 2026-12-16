@@ -1647,7 +1647,10 @@ fn search_parse(pc: &mut Pc, depth: usize) -> Option<SearchKey> {
         word.as_str(),
         "BEFORE" | "ON" | "SINCE" | "SENTBEFORE" | "SENTON" | "SENTSINCE"
     ) {
-        let sent = word.starts_with('S');
+        /* SENT* keys compare the Date: header; BEFORE/ON/SINCE compare
+         * INTERNALDATE — SINCE also starts with 'S', so match the full
+         * prefix instead of the first byte */
+        let sent = word.starts_with("SENT");
         let cmp = if word.ends_with("BEFORE") {
             b'<'
         } else if word.ends_with("ON") {

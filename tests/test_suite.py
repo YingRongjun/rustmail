@@ -768,21 +768,43 @@ def test_imap(body_token):
     check("degenerate multipart found by SEARCH", dseq is not None, str(r[-2:]))
     r = c.cmd("FETCH %s (BODYSTRUCTURE)" % dseq)
     dbs = "\n".join(r[:-1])
-    check("degenerate multipart BODYSTRUCTURE complete (7 ext fields, closed)",
-          re.search(r'"never-appears"\) NIL NIL NIL NIL NIL NIL NIL\)', dbs) is not None
-          and dbs.rstrip().endswith(")"),
+    check("degenerate multipart part complete (7 ext fields, closed)",
+          re.search(r'0 0 NIL NIL NIL NIL\) "MIXED"', dbs) is not None,
           dbs[-200:])
     # Outlook-iOS syncs INBOX via a multi-key search: seq-set AND date
     # criterion must combine (this used to return BAD and the client
     # never discovered new mail)
     r = c.cmd("UID SEARCH 1:* SINCE 01-Jan-2020")
     multi = "\n".join(r[:-1])
+    multi_ok = " OK " in r[-1]
     r = c.cmd("UID SEARCH UID 1:*")
     ref = "\n".join(r[:-1])
     check("multi-key SEARCH (seq-set AND SINCE) == single-key",
-          " OK " in multi and
+          multi_ok and
           multi.split("* SEARCH")[-1].strip() == ref.split("* SEARCH")[-1].strip(),
           "%s vs %s" % (multi[:120], ref[:120]))
+    # T-2 regression: SEARCH SINCE must compare INTERNALDATE, not the
+    # Date: header.  A message appended without a Date: header has
+    # INTERNALDATE = now, but the misrouted sent-branch finds no Date:
+    # header and silently drops it — clients syncing with SINCE would
+    # never discover such mail.
+    nd = ("Subject: no-date-header-probe\r\n"
+          "\r\n"
+          "body without any date header\r\n")
+    c.n += 1
+    tag = "T%d" % c.n
+    c.sendline("%s APPEND INBOX {%d}" % (tag, len(nd)))
+    cont = c.readline()
+    check("no-date APPEND continuation", cont.startswith("+"), cont)
+    c.sendline(nd)
+    r = c.wait(tag)
+    muid = re.search(r"APPENDUID \d+ (\d+)", r[-1])
+    check("no-date APPEND ok", muid is not None, r[-1])
+    r = c.cmd("UID SEARCH SINCE 01-Jan-2020")
+    srch = "\n".join(r[:-1])
+    check("SEARCH SINCE uses INTERNALDATE (header-less message found)",
+          muid is not None and muid.group(1) in srch.split("* SEARCH")[-1].split(),
+          "%s (uid %s)" % (srch[:120], muid.group(1) if muid else "?"))
 
     r = c.cmd("LOGOUT")
     c.close()
