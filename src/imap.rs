@@ -704,7 +704,7 @@ fn bs_node(base: &[u8], n: &MimeNode, ext: bool, out: &mut String) {
         }
         if n.children.is_empty() {
             /* degenerate multipart without parseable parts */
-            out.push_str("(\"TEXT\" \"PLAIN\" (\"CHARSET\" \"us-ascii\") NIL NIL \"7BIT\" 0 0)");
+            out.push_str("(\"TEXT\" \"PLAIN\" (\"CHARSET\" \"us-ascii\") NIL NIL \"7BIT\" 0 0 NIL NIL NIL NIL)");
         }
         out.push_str(&format!(" \"{}\"", if subup.is_empty() { "MIXED" } else { &subup }));
         if !n.boundary.is_empty() {
@@ -715,7 +715,10 @@ fn bs_node(base: &[u8], n: &MimeNode, ext: bool, out: &mut String) {
             out.push_str(" NIL");
         }
         if ext {
-            out.push_str(" NIL NIL NIL NIL NIL");
+            /* body-fld-id desc enc md5 dsp lang loc — all seven (2026-12
+             * review: lang/loc were missing, Outlook mobile rejects the
+             * truncated multipart BODYSTRUCTURE and never downloads) */
+            out.push_str(" NIL NIL NIL NIL NIL NIL NIL");
         }
         return;
     }
