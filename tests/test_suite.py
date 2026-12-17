@@ -733,6 +733,13 @@ def test_imap(body_token):
     check("multipart BODYSTRUCTURE parens balanced",
           bs.count("(") == bs.count(")"),
           bs[-200:])
+    r = c.cmd("FETCH %s (ENVELOPE)" % mseq)
+    env = "\n".join(r[:-1])
+    check("ENVELOPE carries subject",
+          '"multipart-probe"' in env, env[:220])
+    check("ENVELOPE fields SP-separated (no adjacent quoted/NIL tokens)",
+          re.search(r'"(?=")', env) is None and "NILNIL" not in env,
+          env[:220])
     # the extension must carry all seven fields after the params (id desc
     # enc md5 dsp lang loc) — a truncated tail (lang/loc missing) made
     # Outlook mobile reject the structure and stall at "downloading mail"

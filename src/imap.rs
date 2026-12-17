@@ -628,30 +628,43 @@ fn env_addrlist(val: Option<&str>) -> String {
 fn build_envelope(base: &[u8], root: &MimeNode, out: &mut String) -> usize {
     let mut n = 0;
     out.push('(');
+    /* RFC 3501: envelope = "(" env-date SP env-subject SP ... ")" — every
+     * field after the first needs a leading SP. Adjacent quoted strings or
+     * NILs made strict parsers such as Outlook-Android discard the whole
+     * envelope, leaving subjects blank */
     let v = mime::header_get(base, root.hdr_off, root.hdr_len, "Date");
     out.push_str(&qstr(&v));
     n += 1;
     let v = mime::header_get(base, root.hdr_off, root.hdr_len, "Subject");
+    out.push(' ');
     out.push_str(&qstr(&v));
     n += 1;
     let from = mime::header_get(base, root.hdr_off, root.hdr_len, "From");
+    out.push(' ');
     out.push_str(&env_addrlist(Some(&from)));
     let v = mime::header_get(base, root.hdr_off, root.hdr_len, "Sender");
     let sv = if v.is_empty() { from.clone() } else { v };
+    out.push(' ');
     out.push_str(&env_addrlist(Some(&sv)));
     let v = mime::header_get(base, root.hdr_off, root.hdr_len, "Reply-To");
     let rv = if v.is_empty() { from.clone() } else { v };
+    out.push(' ');
     out.push_str(&env_addrlist(Some(&rv)));
     let v = mime::header_get(base, root.hdr_off, root.hdr_len, "To");
+    out.push(' ');
     out.push_str(&env_addrlist(Some(&v)));
     let v = mime::header_get(base, root.hdr_off, root.hdr_len, "Cc");
+    out.push(' ');
     out.push_str(&env_addrlist(Some(&v)));
     let v = mime::header_get(base, root.hdr_off, root.hdr_len, "Bcc");
+    out.push(' ');
     out.push_str(&env_addrlist(Some(&v)));
     let v = mime::header_get(base, root.hdr_off, root.hdr_len, "In-Reply-To");
+    out.push(' ');
     out.push_str(&qstr(&v));
     n += 1;
     let v = mime::header_get(base, root.hdr_off, root.hdr_len, "Message-ID");
+    out.push(' ');
     out.push_str(&qstr(&v));
     n += 1;
     out.push(')');
