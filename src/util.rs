@@ -1,6 +1,7 @@
 /* util.rs - strings, files, dates, base64, locks (port of util.c) */
 use std::fs;
 use std::io::{self, Write};
+use std::net::ToSocketAddrs;
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::os::unix::io::AsRawFd;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -706,15 +707,54 @@ pub fn bind_reuse(addr: std::net::SocketAddr) -> std::io::Result<std::net::TcpLi
     Ok(std::net::TcpListener::from(sock))
 }
 
+/* resolve a listener address to a SocketAddr: IP literals first (the
+ * config contract allows bare IPv6 like ::1), hostname/DNS second
+ * (webui -addr localhost:8090). Callers must NOT build the address by
+ * string concatenation — "::1" + ":143" yields "::1:143", which
+ * SocketAddr::parse rejects (2026-12-17 review T-1) */
+pub fn parse_listen(host: &str, port: u16) -> io::Result<std::net::SocketAddr> {
+    if let Ok(ip) = host.parse::<std::net::IpAddr>() {
+        return Ok(std::net::SocketAddr::new(ip, port));
+    }
+    (host, port)
+        .to_socket_addrs()?
+        .next()
+        .ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!("cannot resolve {}:{}", host, port),
+            )
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::net::ToSocketAddrs;
 
-    /* regression (2026-12-17 review): callers previously stringified the
-     * address and used SocketAddr::parse, which rejects bare IPv6 literals
-     * ("::1:143") and hostnames — bind_reuse itself must accept every
-     * address form the config contract allows */
+    /* regression (2026-12-17 review T-1): the listener address used to be
+     * built by string concatenation + SocketAddr::parse, which rejects
+     * bare IPv6 literals ("::1:143") and hostnames — parse_listen must
+     * accept every address form the config contract allows, and the
+     * concatenated failure mode is pinned so a revert is visible */
+    #[test]
+    fn parse_listen_forms() {
+        let expected = std::net::SocketAddr::new(
+            "0:0:0:0:0:0:0:1".parse::<std::net::IpAddr>().unwrap(),
+            143,
+        );
+        assert_eq!(
+            parse_listen("::1", 143).expect("bare IPv6 literal"),
+            expected
+        );
+        assert!(parse_listen("0.0.0.0", 25).is_ok());
+        assert!(parse_listen("localhost", 8090).is_ok());
+        /* pin the failure mode: the concatenated form is unparseable */
+        assert!("::1:143".parse::<std::net::SocketAddr>().is_err());
+    }
+
+    /* bind_reuse binding coverage (IPv4/IPv6/hostname-resolved) — this
+     * anchors the bind side, not the caller-side parsing (see above) */
     #[test]
     fn bind_reuse_address_forms() {
         for a in ["127.0.0.1:0", "[::1]:0"] {
@@ -722,13 +762,7 @@ mod tests {
             let l = bind_reuse(sa).expect(a);
             drop(l);
         }
-        /* hostname resolution stays the caller's job (ToSocketAddrs), but
-         * the loopback name must resolve to something bindable */
-        let sa = "localhost:0"
-            .to_socket_addrs()
-            .expect("resolve")
-            .next()
-            .expect("resolved");
+        let sa = parse_listen("localhost", 0).expect("resolve localhost");
         let l = bind_reuse(sa).expect("bind localhost");
         drop(l);
     }

@@ -11,7 +11,7 @@
 use std::collections::HashMap;
 use std::fs;
 use std::io::{self, Read, Write};
-use std::net::{IpAddr, SocketAddr, TcpStream, ToSocketAddrs};
+use std::net::{IpAddr, SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -2741,13 +2741,16 @@ fn config_js(domain: &str) -> String {
  * credentials never cross the network in the clear; plain HTTP only when
  * no certificate can be loaded). */
 pub fn run(app: Arc<App>, addr: &str, tls_cfg: Option<Arc<ServerConfig>>) -> io::Result<()> {
-    /* ToSocketAddrs keeps the -addr hostname/DNS semantics (e.g.
-     * -addr localhost:8090); SocketAddr::parse would reject hostnames */
-    let sa = addr
-        .to_socket_addrs()
-        .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, format!("{}: {}", addr, e)))?
-        .next()
-        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, format!("{}: 无法解析", addr)))?;
+    /* -addr is a host:port string; util::parse_listen handles IP literals
+     * (incl. bare IPv6 — hence the rsplit + bracket strip), hostnames and
+     * DNS, keeping the original TcpListener::bind(&str) semantics */
+    let (host, port_str) = addr.rsplit_once(':').ok_or_else(|| {
+        io::Error::new(io::ErrorKind::InvalidInput, format!("{}: 缺少端口", addr))
+    })?;
+    let port: u16 = port_str
+        .parse()
+        .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, format!("{}: {}", port_str, e)))?;
+    let sa = util::parse_listen(host.trim_matches(|c| c == '[' || c == ']'), port)?;
     let listener = util::bind_reuse(sa)?;
     let listener = Arc::new(listener);
     loop {
