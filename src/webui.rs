@@ -856,11 +856,8 @@ impl App {
         info.days_left = (na - now).div_euclid(86400);
         /* pair check: the certificate's SPKI must match the key */
         let spki = cert.public_key().raw.to_vec();
-        if let Ok(key) = load_rsa_key(&String::from_utf8_lossy(&kb)) {
-            use rsa::pkcs8::EncodePublicKey;
-            if let Ok(their) = key.to_public_key().to_public_key_der() {
-                info.paired = their.as_ref() == spki.as_slice();
-            }
+        if let Some(their) = pubkey_der_from_pem(&String::from_utf8_lossy(&kb)) {
+            info.paired = their.as_slice() == spki.as_slice();
         }
         info
     }
@@ -1259,7 +1256,6 @@ impl App {
             _ => return resp_json(200, json_fail("tls_cert/tls_key 未配置")),
         };
         /* parse cert + key, and the public keys must match */
-        use rsa::pkcs8::EncodePublicKey;
         let cert_der = match pem_to_der(cert_pem.as_bytes()) {
             Some(d) => d,
             None => {
@@ -1273,23 +1269,15 @@ impl App {
             Ok((_rem, c)) => c,
             Err(e) => return resp_json(200, json_fail(&format!("证书解析失败: {}", e))),
         };
-        let key = match load_rsa_key(&key_pem) {
-            Ok(k) => k,
-            Err(e) => {
-                return resp_json(
-                    200,
-                    json_fail(&format!("证书或私钥无法解析/两者不匹配: {}", e)),
-                )
-            }
-        };
         let spki = cert.public_key().raw.to_vec();
-        let paired = key
-            .to_public_key()
-            .to_public_key_der()
-            .map(|d| d.as_ref() == spki.as_slice())
+        let paired = pubkey_der_from_pem(&key_pem)
+            .map(|d| d.as_slice() == spki.as_slice())
             .unwrap_or(false);
         if !paired {
-            return resp_json(200, json_fail("证书或私钥无法解析/两者不匹配: 公钥不一致"));
+            return resp_json(
+                200,
+                json_fail("证书或私钥无法解析/两者不匹配: 私钥无效或公钥不一致"),
+            );
         }
         let subject = cn_of(cert.subject());
         let mut warning = String::new();
@@ -1555,11 +1543,15 @@ struct CertInfo {
 }
 
 fn pem_to_der(pem: &[u8]) -> Option<Vec<u8>> {
-    /* base64 between the BEGIN/END CERTIFICATE markers */
+    /* base64 between the first BEGIN/END CERTIFICATE markers.  A fullchain
+     * file carries leaf + intermediates — the leaf (first block) is the one
+     * the UI summarizes.  The BEGIN marker is 27 bytes; slicing short left
+     * "--" inside the base64 and every decode failed (2026-12-17). */
+    const BEGIN: &str = "-----BEGIN CERTIFICATE-----";
     let s = String::from_utf8_lossy(pem).into_owned();
-    let begin = s.find("-----BEGIN CERTIFICATE-----")?;
-    let end = s.find("-----END CERTIFICATE-----")?;
-    let b64: String = s[begin + 25..end]
+    let begin = s.find(BEGIN)?;
+    let end = s[begin..].find("-----END CERTIFICATE-----")? + begin;
+    let b64: String = s[begin + BEGIN.len()..end]
         .chars()
         .filter(|c| !c.is_whitespace())
         .collect();
@@ -1629,6 +1621,32 @@ fn load_rsa_key(pem: &str) -> Result<rsa::RsaPrivateKey, String> {
         return Ok(k);
     }
     Err("私钥不是可解析的 RSA PEM".into())
+}
+
+/* public-key DER (SPKI) of a PEM private key — RSA and EC P-256
+ * (Let's Encrypt ECC issuance produces P-256 PKCS#8 keys) */
+fn pubkey_der_from_pem(pem: &str) -> Option<Vec<u8>> {
+    use rsa::pkcs8::EncodePublicKey;
+    if let Ok(k) = load_rsa_key(pem) {
+        if let Ok(d) = k.to_public_key().to_public_key_der() {
+            return Some(d.as_ref().to_vec());
+        }
+    }
+    {
+        use p256::pkcs8::{DecodePrivateKey, EncodePublicKey};
+        if let Ok(k) = p256::SecretKey::from_pkcs8_pem(pem) {
+            if let Ok(d) = k.public_key().to_public_key_der() {
+                return Some(d.as_ref().to_vec());
+            }
+        }
+    }
+    if let Ok(k) = p256::SecretKey::from_sec1_pem(pem) {
+        use p256::pkcs8::EncodePublicKey;
+        if let Ok(d) = k.public_key().to_public_key_der() {
+            return Some(d.as_ref().to_vec());
+        }
+    }
+    None
 }
 
 fn gen_self_signed(host: &str, domain: &str) -> Result<(String, String), String> {
