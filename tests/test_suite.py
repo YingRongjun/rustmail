@@ -730,11 +730,14 @@ def test_imap(body_token):
     bs = "\n".join(r[:-1])
     check("multipart BODYSTRUCTURE sees both parts",
           '"TEXT"' in bs.upper() and "OCTET-STREAM" in bs.upper(), bs[:200])
+    check("multipart BODYSTRUCTURE parens balanced",
+          bs.count("(") == bs.count(")"),
+          bs[-200:])
     # the extension must carry all seven fields after the params (id desc
     # enc md5 dsp lang loc) — a truncated tail (lang/loc missing) made
     # Outlook mobile reject the structure and stall at "downloading mail"
-    check("multipart BODYSTRUCTURE extension complete (id desc enc md5 dsp lang loc)",
-          re.search(r'\("BOUNDARY" "rustmail-mp-boundary-42"\) (NIL ){6}NIL\)', bs) is not None,
+    check("multipart BODYSTRUCTURE ext complete (RFC 3501: params md5 dsp lang loc, closed)",
+          re.search(r'"MIXED" \("BOUNDARY" "rustmail-mp-boundary-42"\) NIL NIL NIL NIL\)', bs) is not None,
           bs[-160:])
     r = c.cmd("FETCH %s BODY.PEEK[1]" % mseq)
     body1 = "\n".join(r[:-1])
@@ -745,11 +748,12 @@ def test_imap(body_token):
           m and int(m.group(1)) == len(part2),
           "%s (expect %d)" % (m and m.group(1), len(part2)))
 
-    # T-1 regression: a degenerate multipart (declares a boundary, body
-    # never uses it → no parseable parts) must still produce a complete
-    # BODYSTRUCTURE with all seven extension fields (id desc enc md5 dsp
-    # lang loc) — a truncated tail (lang/loc missing, paren unclosed) made
-    # Outlook mobile reject the structure and stall at "downloading mail"
+    # T-1/T-3 regression: a degenerate multipart (declares a boundary, body
+    # never uses it → no parseable parts) must still produce a complete,
+    # RFC 3501-balanced BODYSTRUCTURE — a truncated tail (lang/loc missing,
+    # paren unclosed) made Outlook mobile reject the structure and stall at
+    # "downloading mail"; an unbalanced multipart list paren (T-3) did the
+    # same to Outlook-Android
     dg = ("Subject: degenerate-multipart-probe\r\n"
           "Content-Type: multipart/mixed; boundary=\"never-appears\"\r\n"
           "\r\n"
@@ -768,8 +772,11 @@ def test_imap(body_token):
     check("degenerate multipart found by SEARCH", dseq is not None, str(r[-2:]))
     r = c.cmd("FETCH %s (BODYSTRUCTURE)" % dseq)
     dbs = "\n".join(r[:-1])
-    check("degenerate multipart part complete (7 ext fields, closed)",
+    check("degenerate multipart part is complete (RFC 3501, closed)",
           re.search(r'0 0 NIL NIL NIL NIL\) "MIXED"', dbs) is not None,
+          dbs[-200:])
+    check("degenerate multipart FETCH parens balanced",
+          dbs.count("(") == dbs.count(")"),
           dbs[-200:])
     # Outlook-iOS syncs INBOX via a multi-key search: seq-set AND date
     # criterion must combine (this used to return BAD and the client

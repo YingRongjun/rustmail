@@ -715,12 +715,15 @@ fn bs_node(base: &[u8], n: &MimeNode, ext: bool, out: &mut String) {
             out.push_str(" NIL");
         }
         if ext {
-            /* body-fld-id desc enc md5 dsp lang loc — all seven (2026-12
-             * review: lang/loc were missing, Outlook mobile rejects the
-             * truncated multipart BODYSTRUCTURE and never downloads) */
-            out.push_str(" NIL NIL NIL NIL NIL NIL NIL");
+            /* body-ext-mpart (RFC 3501): params md5 dsp lang loc — id/desc/
+             * enc belong to single-part bodies only; seven NILs here made
+             * the structure nonconformant for strict parsers (T-3) */
+            out.push_str(" NIL NIL NIL NIL");
         }
-        return;
+        /* close the multipart list paren opened above — the missing close
+         * left the whole FETCH response unbalanced and Outlook-Android
+         * retried the same FETCH forever ("downloading your mail") */
+        out.push(')');
     }
     if n.ctype.eq_ignore_ascii_case("message")
         && n.subtype.eq_ignore_ascii_case("rfc822")
