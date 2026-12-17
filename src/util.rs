@@ -705,3 +705,31 @@ pub fn bind_reuse(addr: std::net::SocketAddr) -> std::io::Result<std::net::TcpLi
     sock.listen(128)?;
     Ok(std::net::TcpListener::from(sock))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::ToSocketAddrs;
+
+    /* regression (2026-12-17 review): callers previously stringified the
+     * address and used SocketAddr::parse, which rejects bare IPv6 literals
+     * ("::1:143") and hostnames — bind_reuse itself must accept every
+     * address form the config contract allows */
+    #[test]
+    fn bind_reuse_address_forms() {
+        for a in ["127.0.0.1:0", "[::1]:0"] {
+            let sa: std::net::SocketAddr = a.parse().expect("test addr");
+            let l = bind_reuse(sa).expect(a);
+            drop(l);
+        }
+        /* hostname resolution stays the caller's job (ToSocketAddrs), but
+         * the loopback name must resolve to something bindable */
+        let sa = "localhost:0"
+            .to_socket_addrs()
+            .expect("resolve")
+            .next()
+            .expect("resolved");
+        let l = bind_reuse(sa).expect("bind localhost");
+        drop(l);
+    }
+}

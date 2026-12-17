@@ -261,12 +261,17 @@ fn main() {
         } else {
             cfg.listen_addr.clone()
         };
-        let sa: std::net::SocketAddr = format!("{}:{}", addr, s.port)
+        /* listen_addr is validated as an IpAddr (webui config check), so
+         * parse it as such and build the SocketAddr from parts — string
+         * concatenation + SocketAddr::parse mangles bare IPv6 literals
+         * ("::1:143" is unparseable) */
+        let ip: std::net::IpAddr = addr
             .parse()
             .unwrap_or_else(|e| {
-                eprintln!("rustmaild: bad listen address {}:{} ({})", addr, s.port, e);
+                eprintln!("rustmaild: bad listen address {} ({})", addr, e);
                 std::process::exit(1);
             });
+        let sa = std::net::SocketAddr::new(ip, s.port as u16);
         match rustmail::util::bind_reuse(sa) {
             Ok(l) => listeners.push(l),
             Err(e) => {
