@@ -261,7 +261,13 @@ fn main() {
         } else {
             cfg.listen_addr.clone()
         };
-        match TcpListener::bind((addr.as_str(), s.port as u16)) {
+        let sa: std::net::SocketAddr = format!("{}:{}", addr, s.port)
+            .parse()
+            .unwrap_or_else(|e| {
+                eprintln!("rustmaild: bad listen address {}:{} ({})", addr, s.port, e);
+                std::process::exit(1);
+            });
+        match rustmail::util::bind_reuse(sa) {
             Ok(l) => listeners.push(l),
             Err(e) => {
                 eprintln!("rustmaild: cannot listen on {}:{} ({})", cfg.listen_addr, s.port, e);

@@ -690,3 +690,18 @@ pub fn human_size(n: usize) -> String {
         format!("{}.{} MB", n / (1024 * 1024), (n % (1024 * 1024)) * 10 / (1024 * 1024))
     }
 }
+/* bind a TCP listener with SO_REUSEADDR — the C original sets it before
+ * bind (main.c), which makes restarts immune to the TIME_WAIT residue of
+ * scanner connections; without it rustmaild crash-loops on "Address
+ * already in use" for a minute after every restart (2026-12-17) */
+pub fn bind_reuse(addr: std::net::SocketAddr) -> std::io::Result<std::net::TcpListener> {
+    let sock = socket2::Socket::new(
+        socket2::Domain::for_address(addr),
+        socket2::Type::STREAM,
+        Some(socket2::Protocol::TCP),
+    )?;
+    sock.set_reuse_address(true)?;
+    sock.bind(&addr.into())?;
+    sock.listen(128)?;
+    Ok(std::net::TcpListener::from(sock))
+}

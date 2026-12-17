@@ -11,7 +11,7 @@
 use std::collections::HashMap;
 use std::fs;
 use std::io::{self, Read, Write};
-use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream};
+use std::net::{IpAddr, SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -1543,22 +1543,14 @@ struct CertInfo {
 }
 
 fn pem_to_der(pem: &[u8]) -> Option<Vec<u8>> {
-    /* base64 between the first BEGIN/END CERTIFICATE markers.  A fullchain
-     * file carries leaf + intermediates — the leaf (first block) is the one
-     * the UI summarizes.  The BEGIN marker is 27 bytes; slicing short left
-     * "--" inside the base64 and every decode failed (2026-12-17). */
-    const BEGIN: &str = "-----BEGIN CERTIFICATE-----";
-    let s = String::from_utf8_lossy(pem).into_owned();
-    let begin = s.find(BEGIN)?;
-    let end = s[begin..].find("-----END CERTIFICATE-----")? + begin;
-    let b64: String = s[begin + BEGIN.len()..end]
-        .chars()
-        .filter(|c| !c.is_whitespace())
-        .collect();
-    use base64::Engine;
-    base64::engine::general_purpose::STANDARD
-        .decode(b64.as_bytes())
-        .ok()
+    /* the same rustls-pemfile parser the server itself uses to load
+     * certificates — no hand-rolled marker slicing (the previous +25
+     * offset left "--" inside the base64 and every decode failed).
+     * certs() yields the blocks in file order; a fullchain file starts
+     * with the leaf, which is what the UI summarizes. */
+    let mut rd = pem;
+    let first = rustls_pemfile::certs(&mut rd).next()?.ok()?;
+    Some(first.into_owned().to_vec())
 }
 
 fn cn_of(name: &X509Name) -> String {
@@ -2749,7 +2741,10 @@ fn config_js(domain: &str) -> String {
  * credentials never cross the network in the clear; plain HTTP only when
  * no certificate can be loaded). */
 pub fn run(app: Arc<App>, addr: &str, tls_cfg: Option<Arc<ServerConfig>>) -> io::Result<()> {
-    let listener = TcpListener::bind(addr)?;
+    let sa: std::net::SocketAddr = addr
+        .parse()
+        .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, format!("{}: {}", addr, e)))?;
+    let listener = util::bind_reuse(sa)?;
     let listener = Arc::new(listener);
     loop {
         let (stream, peer) = match listener.accept() {

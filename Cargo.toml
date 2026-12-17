@@ -19,6 +19,7 @@ asn1-rs = "0.6"
 encoding_rs = "0.8"
 rsa = { version = "0.9", features = ["pem", "sha2"] }
 p256 = { version = "0.13", features = ["pkcs8"] }
+socket2 = "0.5"
 rand = "0.8"
 base64 = "0.22"
 time = "0.3"
