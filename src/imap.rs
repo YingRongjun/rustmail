@@ -737,6 +737,9 @@ fn bs_node(base: &[u8], n: &MimeNode, ext: bool, out: &mut String) {
          * left the whole FETCH response unbalanced and Outlook-Android
          * retried the same FETCH forever ("downloading your mail") */
         out.push(')');
+        /* fall-through here would append a spurious ordinary-leaf structure
+         * after the closed multipart body (2026-12-17 review T-1) */
+        return;
     }
     if n.ctype.eq_ignore_ascii_case("message")
         && n.subtype.eq_ignore_ascii_case("rfc822")
