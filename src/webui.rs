@@ -1562,8 +1562,11 @@ fn pem_to_der(pem: &[u8]) -> Option<Vec<u8>> {
 }
 
 fn cn_of(name: &X509Name) -> String {
-    /* the common name (OID 2.5.4.3) of a distinguished name */
-    let cn = match asn1_rs::Oid::from_der(&[0x55, 0x04, 0x03]) {
+    /* the common name (OID 2.5.4.3) of a distinguished name.
+     * Oid::from_der parses a full TLV — the previous call passed the
+     * content bytes [0x55,0x04,0x03] without the 06/03 header, the parse
+     * always failed and every CN lookup returned empty */
+    let cn = match asn1_rs::Oid::from_der(&[0x06, 0x03, 0x55, 0x04, 0x03]) {
         Ok((_, o)) => o,
         Err(_) => return String::new(),
     };
@@ -1581,7 +1584,7 @@ fn cn_of(name: &X509Name) -> String {
 
 fn san_of(cert: &X509Certificate) -> Option<Vec<String>> {
     let map = cert.extensions_map().ok()?;
-    let san_oid = asn1_rs::Oid::from_der(&[0x55, 0x1d, 0x11]).ok()?.1;
+    let san_oid = asn1_rs::Oid::from_der(&[0x06, 0x03, 0x55, 0x1d, 0x11]).ok()?.1;
     let ext = map.get(&san_oid)?;
     if let ParsedExtension::SubjectAlternativeName(san) = ext.parsed_extension() {
         let mut out = Vec::new();
@@ -2801,6 +2804,44 @@ pub fn run(app: Arc<App>, addr: &str, tls_cfg: Option<Arc<ServerConfig>>) -> io:
                 }
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /* regression (2026-12-17): pem_to_der skipped only 25 of the 27-byte
+     * BEGIN marker so every decode failed; cn_of/san_of handed content-only
+     * OID bytes to Oid::from_der (no TLV header) so the parse always failed
+     * and subjects rendered blank on the TLS page. The three layers must
+     * work together on a real self-issued certificate. */
+    #[test]
+    fn cert_summary_parsing_end_to_end() {
+        let mut params = rcgen::CertificateParams::new(vec!["mail.example.com".into()])
+            .expect("params");
+        params
+            .distinguished_name
+            .push(rcgen::DnType::CommonName, "mail.example.com");
+        let key = rcgen::KeyPair::generate().expect("keypair");
+        let cert = params.self_signed(&key).expect("self-signed");
+        let pem = cert.pem();
+
+        let der = pem_to_der(pem.as_bytes()).expect("pem_to_der on leaf");
+        let (_rem, parsed) = x509_parser::parse_x509_certificate(&der).expect("x509");
+        assert_eq!(cn_of(parsed.subject()), "mail.example.com");
+        let san = san_of(&parsed).expect("san present");
+        assert!(san.iter().any(|s| s == "mail.example.com"));
+
+        /* fullchain: the leaf must still be found when intermediates follow */
+        let mut full = pem.clone();
+        full.push_str(pem.as_str());
+        assert!(pem_to_der(full.as_bytes()).is_some());
+
+        /* rcgen's default key is ECDSA P-256 PKCS#8 — the same shape Let's
+         * Encrypt ECC issuance produces; the pair check must accept it */
+        let their = pubkey_der_from_pem(&key.serialize_pem()).expect("EC key parses");
+        assert_eq!(their.as_slice(), parsed.public_key().raw);
     }
 }
 
